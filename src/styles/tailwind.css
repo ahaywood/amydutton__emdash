@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-selective-yellow: #ffb700;
+}
+
+@utilities {
+}
+
+@base {
+}
+
+@components {
+}

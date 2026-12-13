@@ -5,6 +5,10 @@
 	--color-footer-bg: #101010;
 	--color-footer-muted: #383838;
 	--font-dank-mono: "Dank Mono", ui-monospace, monospace;
+	--font-avenir: "Avenir Next", var(--font-body), sans-serif;
+	--color-about-text: #cecece;
+	--color-work-border: #454545;
+	--color-writing-muted: #bababa;
 }
 
 @theme inline {

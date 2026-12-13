@@ -1,23 +1,44 @@
 ---
 import {
 	getEmDashCollection,
-	getTermsForEntries,
 	getSiteSettings,
 } from "emdash";
 import { Image } from "emdash/ui";
 import Base from "../layouts/Base.astro";
-import PostCard from "../components/PostCard.astro";
-import { getReadingTime } from "../utils/reading-time";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 
-// Limit to what we render (1 featured + 6 grid). The DB does the slicing
-// instead of fetching every post and discarding the tail in JS.
-const POSTS_PER_PAGE = 7;
+const selectedWork = [
+	{ title: "Cloudflare Blog", logo: "cloudflare", width: 248, height: 114, href: "/work/cloudflare-blog" },
+	{ title: "Formtastical", logo: "formtastical", width: 331, height: 73, href: "/work/formtastical" },
+	{ title: "Worth Reading", logo: "worth-reading", width: 243, height: 107, href: "/work/worth-reading" },
+];
 
-const [{ entries: posts, cacheHint }, settings] = await Promise.all([
+const currentActivities = [
+	{ title: "Interface explorations", description: "Design sketches, editor concepts, and UI iterations", icon: "interface", href: "/now/interface-explorations" },
+	{ title: "Building in public", description: "Short videos documenting the development process", icon: "building", href: "/now/building-in-public" },
+	{ title: "Field notes", description: "Decisions, tradeoffs, and things learned along the way", icon: "notes", href: "/now/field-notes" },
+	{ title: "Technical experiments", description: "Implementation details and interesting challenges", icon: "experiments", href: "/now/technical-experiments" },
+];
+
+const sharingChannels = [
+	{ title: "YouTube", tagline: "Learn by Building", description: "Hands-on tutorials, practical walkthroughs, and experiments that make design and development concepts easier to understand and apply.", image: "youtube", alt: "Amy teaching a development tutorial on YouTube", action: "Watch", href: "https://youtube.com/c/selfteachme" },
+	{ title: "Compressed.fm Podcast", tagline: "Conversations worth having.", description: "Exploring the ever-changing world of web development through conversations about the tools we use, the challenges we face, and the lessons we learn along the way.", image: "podcast", alt: "Compressed.fm: Who Reviews the Code When Nobody Reviews the Code?", action: "Listen", href: "https://compressed.fm" },
+];
+
+const newsletterIssues = [
+	{ title: "Who Reviews the Code When Nobody Reviews the Code?", slug: "who-reviews-the-code" },
+	{ title: "Friday Fun", slug: "friday-fun" },
+	{ title: "We Need to Talk about Vibe-Coding", slug: "vibe-coding" },
+	{ title: "This Week Got Weird: Tech News and AI Video Editing", slug: "this-week-got-weird" },
+	{ title: "Herding Cats (and Agents)", slug: "herding-cats-and-agents" },
+	{ title: "Who Reviews the Code When Nobody Reviews the Code?", slug: "who-reviews-the-code" },
+];
+
+const [{ entries: posts, error, cacheHint }, settings] = await Promise.all([
 	getEmDashCollection("posts", {
+		status: "published",
 		orderBy: { published_at: "desc" },
-		limit: POSTS_PER_PAGE + 1, // +1 to detect "view all" need
+		limit: 3,
 	}),
 	getSiteSettings(),
 ]);
@@ -25,53 +46,12 @@ const { siteTitle, siteTagline } = resolveBlogSiteIdentity(settings);
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
-// Trim the lookahead post used to detect overflow
-const visiblePosts = posts.slice(0, POSTS_PER_PAGE);
-const hasMorePosts = posts.length > POSTS_PER_PAGE;
+if (error) throw error;
 
-// Find the first post with a featured image for the hero
-const featuredPost = visiblePosts.find((p) => p.data.featured_image);
-const featuredIndex = featuredPost ? visiblePosts.indexOf(featuredPost) : -1;
-
-// Get remaining posts (exclude featured if found, limit to 6 for grid)
-const gridPosts = visiblePosts
-	.filter((_, i) => i !== featuredIndex)
-	.slice(0, 6);
-
-// Single batched query for tags across the featured post + grid posts.
-// Avoids the N+1 pattern of calling getEntryTerms() per entry.
-// Bylines are already hydrated on entry.data.bylines by getEmDashCollection.
-const tagEntryIds = [
-	...(featuredPost ? [featuredPost.data.id] : []),
-	...gridPosts.map((p) => p.data.id),
-];
-const tagsByEntry = await getTermsForEntries("posts", tagEntryIds, "tag");
-
-const featuredTags = featuredPost
-	? (tagsByEntry.get(featuredPost.data.id) ?? []).map((t) => ({
-			slug: t.slug,
-			label: t.label,
-		}))
-	: [];
-const featuredBylines = featuredPost?.data.bylines ?? [];
-
-const gridPostsWithTags = gridPosts.map((post) => ({
-	post,
-	tags: (tagsByEntry.get(post.data.id) ?? []).map((t) => ({
-		slug: t.slug,
-		label: t.label,
-	})),
-	bylines: post.data.bylines ?? [],
-}));
-
-// Format date helper
-function formatDate(date: Date | null | undefined) {
-	if (!date) return null;
+function formatDate(date: Date) {
 	return date.toLocaleDateString("en-US", {
-		year: "numeric",
-		month: "long",
-		day: "numeric",
-	});
+		month: "2-digit", day: "2-digit", year: "numeric", timeZone: "UTC",
+	}).replaceAll("/", ".");
 }
 ---
 
@@ -87,7 +67,7 @@ function formatDate(date: Date | null | undefined) {
 		</h1>
 		<a
 			href="#homepage-content"
-			aria-label="Explore the latest writing"
+			aria-label="Meet Amy"
 			class="absolute bottom-[clamp(32px,6.5svh,70px)] left-1/2 flex size-11 -translate-x-1/2 items-center justify-center text-footer-muted transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
 		>
 			<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
@@ -97,392 +77,153 @@ function formatDate(date: Date | null | undefined) {
 		</a>
 	</section>
 	<div id="homepage-content" tabindex="-1">
-	{
-		posts.length === 0 ? (
-			<section class="empty-state">
-				<h1>No posts yet</h1>
-				<p>Create your first post in the admin panel.</p>
-				<a href="/_emdash/admin/content/posts/new" class="btn">
-					Create a post
-				</a>
-			</section>
-		) : (
-			<div class="home-content">
-				{/* Featured Post - Side by side */}
-				{featuredPost && (
-					<section class="featured-section">
-						<div class="featured-grid">
-							<a href={`/posts/${featuredPost.id}`} class="featured-image-link">
-								<div class="featured-image" {...featuredPost.edit.featured_image}>
-									<Image image={featuredPost.data.featured_image} />
-								</div>
-							</a>
-							<div class="featured-content">
-								<div class="featured-meta">
-									{featuredBylines.length > 0 && (
-										<>
-											<div class="featured-bylines">
-												{featuredBylines.slice(0, 2).map((credit, index) => (
-													<>
-														{index > 0 && <span class="byline-sep">,</span>}
-														<span class="featured-byline">
-															{credit.byline.avatarMediaId && (
-																<img
-																	src={`/_emdash/api/media/file/${credit.byline.avatarMediaId}`}
-																	alt={credit.byline.displayName}
-																	class="featured-byline-avatar"
-																/>
-															)}
-															<span class="featured-byline-name">
-																{credit.byline.displayName}
-															</span>
-														</span>
-													</>
-												))}
-												{featuredBylines.length > 2 && (
-													<span class="byline-more">
-														+{featuredBylines.length - 2}
-													</span>
-												)}
-											</div>
-											<span class="meta-dot" />
-										</>
-									)}
-									{formatDate(featuredPost.data.publishedAt) && (
-										<time>{formatDate(featuredPost.data.publishedAt)}</time>
-									)}
-									<span class="meta-dot" />
-									<span>
-										{getReadingTime(featuredPost.data.content)} min read
-									</span>
-								</div>
-								<a
-									href={`/posts/${featuredPost.id}`}
-									class="featured-title-link"
-								>
-									<h1 class="featured-title" {...featuredPost.edit.title}>{featuredPost.data.title}</h1>
+		<section aria-label="About Amy" class="relative overflow-hidden bg-footer-bg text-about-text before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-[url('/images/about/horizontal.svg')] before:content-[''] after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[url('/images/about/horizontal.svg')] after:content-['']">
+			<div class="relative mx-auto max-w-[1030px] px-6 py-14 md:px-12 md:py-[94px] lg:min-h-[539px] lg:pl-[95px] lg:pr-[132px] xl:translate-x-[18px]">
+				<div aria-hidden="true" class="pointer-events-none absolute inset-0 hidden lg:block">
+					<img src="/images/about/left.svg" alt="" width="539" height="1" class="absolute top-0 left-0 origin-top-left rotate-90" />
+					<img src="/images/about/outer.svg" alt="" width="539" height="1" class="absolute top-0 -left-2 origin-top-left rotate-90" />
+					<img src="/images/about/right.svg" alt="" width="539" height="1" class="absolute top-0 left-full origin-top-left rotate-90" />
+					<img src="/images/about/outer.svg" alt="" width="539" height="1" class="absolute top-0 left-[calc(100%+8px)] origin-top-left rotate-90" />
+				</div>
+				<div class="grid items-start justify-center gap-10 md:grid-cols-[288px_minmax(0,476px)] md:gap-[39px]">
+					<img src="/images/about/headshot.png" srcset="/images/about/headshot.png 1x, /images/about/headshot@2x.png 2x" alt="Amy Dutton" width="288" height="347" loading="lazy" class="mx-auto block h-auto w-full max-w-72 md:mx-0" />
+					<div class="flex flex-col gap-[27px] font-avenir text-base leading-[27px] font-normal">
+						<p class="m-0">I'm Amy, a Design Engineer who believes great digital experiences come from bringing thoughtful design and practical engineering together.</p>
+						<p class="m-0">I've spent my career designing products, building software, and leading teams. I enjoy bridging the gap between ideas and implementation.</p>
+						<p class="m-0">I’m interested in what happens when design and engineering stop being separate steps in the process.</p>
+						<p class="m-0">Here, I share what I’m building, the decisions behind it, and what I've learned from working on both sides.</p>
+					</div>
+				</div>
+			</div>
+		</section>
+		<div class="overflow-x-clip bg-footer-bg pt-[200px]">
+			<section aria-labelledby="selected-work-title" class="relative mx-auto max-w-[1459px] text-white">
+				<header class="relative h-[53px] px-6 md:px-10 xl:px-[77px] before:absolute before:top-[45px] before:left-1/2 before:h-px before:w-screen before:-translate-x-1/2 before:bg-[url('/images/work/dotted.svg')] before:content-[''] after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-[url('/images/about/horizontal.svg')] after:content-['']">
+					<h2 id="selected-work-title" class="m-0 font-dank-mono text-base leading-[38.2px] font-bold text-selective-yellow uppercase">Selected work</h2>
+				</header>
+				<div class="relative grid before:pointer-events-none before:absolute before:top-[232px] before:left-1/2 before:hidden before:h-px before:w-screen before:-translate-x-1/2 before:bg-[url('/images/about/horizontal.svg')] before:content-[''] md:grid-cols-3 md:before:block">
+					<div aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-1/3 hidden w-1/3 bg-[url('/images/work/columns.svg')] bg-size-[100%_100%] md:block"></div>
+					{selectedWork.map((work) => (
+						<article class="relative">
+							<div class="relative flex h-[232px] items-center justify-center px-4 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-[url('/images/about/horizontal.svg')] after:content-[''] md:after:hidden">
+								<img src={`/images/work/logo__${work.logo}.svg`} alt={work.title} width={work.width} height={work.height} loading="lazy" class="block max-w-full" />
+							</div>
+							<div class="px-6 pt-6 pb-[57px] md:px-8 xl:px-[77px]">
+								<h3 class="m-0 font-dank-mono text-base leading-[38.2px] font-bold uppercase">{work.title}</h3>
+								<p class="m-0 max-w-[336px] font-avenir text-base leading-[27px] text-about-text">I'm Amy, a Design Engineer who believes great digital experiences come from bringing thoughtful design and practical engineering together.</p>
+								<a href={work.href} aria-label={`View ${work.title} case study`} class="mt-[21px] inline-flex min-h-11 items-center justify-center gap-2.5 border border-work-border bg-transparent py-2.5 pr-2.5 pl-5 font-dank-mono text-sm leading-4 font-bold text-white no-underline uppercase transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+									Details <img src="/images/work/arrow-right.svg" alt="" width="20" height="20" />
 								</a>
-								{featuredPost.data.excerpt && (
-									<p class="featured-excerpt" {...featuredPost.edit.excerpt}>{featuredPost.data.excerpt}</p>
-								)}
-								{featuredTags.length > 0 && (
-									<div class="featured-tags">
-										{featuredTags.map((tag) => (
-											<a href={`/tag/${tag.slug}`} class="featured-tag">
-												{tag.label}
-											</a>
-										))}
-									</div>
-								)}
+							</div>
+						</article>
+					))}
+				</div>
+				<div aria-hidden="true" class="relative left-1/2 h-px w-screen -translate-x-1/2 bg-[url('/images/work/bottom.svg')]"></div>
+			</section>
+		</div>
+		<section aria-labelledby="writing-title" class="relative overflow-x-clip bg-footer-bg text-white before:absolute before:inset-x-0 before:top-2 before:h-px before:bg-[url('/images/writing/top.svg')] before:content-['']">
+			<div class="relative mx-auto max-w-[1030px] xl:translate-x-[18px] before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:hidden before:w-px before:bg-[url('/images/writing/vertical.svg')] before:bg-size-[100%_100%] before:content-[''] after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:hidden after:w-px after:bg-[url('/images/writing/vertical.svg')] after:bg-size-[100%_100%] after:content-[''] lg:before:block lg:after:block">
+				<header class="relative px-6 pt-[200px] pb-[15px] md:px-[57px] before:absolute before:bottom-2 before:left-1/2 before:h-px before:w-screen xl:before:-ml-[18px] before:-translate-x-1/2 before:bg-[url('/images/work/dotted.svg')] before:content-[''] after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen xl:after:-ml-[18px] after:-translate-x-1/2 after:bg-[url('/images/about/horizontal.svg')] after:content-['']">
+					<h2 id="writing-title" class="m-0 font-dank-mono text-base leading-[38.2px] font-bold text-selective-yellow uppercase">Writing &amp; ideas</h2>
+				</header>
+				{posts.length > 0 ? posts.map((post) => (
+					<article class="relative after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen xl:after:-ml-[18px] after:-translate-x-1/2 after:bg-[url('/images/work/dotted.svg')] after:content-['']">
+						<div class="grid items-start gap-6 px-6 py-8 md:min-h-[273px] md:grid-cols-[335px_minmax(0,500px)] md:gap-[45px] md:px-[57px] md:py-[31px]">
+							<a href={`/posts/${post.id}`} aria-label={`Read ${post.data.title}`} class="block aspect-[335/209] w-full overflow-hidden bg-footer-muted focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:object-cover [&_picture]:block [&_picture]:h-full" {...post.edit.featured_image}>
+								{post.data.featured_image && <Image image={post.data.featured_image} />}
+							</a>
+							<div class="md:pt-[11px]">
+								{post.data.publishedAt && <time datetime={post.data.publishedAt.toISOString()} class="block font-dank-mono text-base leading-[38.2px] font-bold text-writing-muted">{formatDate(post.data.publishedAt)}</time>}
+								<h3 class="m-0 font-dank-mono text-base leading-[38.2px] font-bold uppercase" {...post.edit.title}><a href={`/posts/${post.id}`} class="text-inherit no-underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{post.data.title}</a></h3>
+								{post.data.excerpt && <p class="m-0 mt-2 font-avenir text-base leading-[27px] text-about-text" {...post.edit.excerpt}>{post.data.excerpt}</p>}
 							</div>
 						</div>
-					</section>
-				)}
-
-				{/* Latest Posts */}
-				{gridPostsWithTags.length > 0 && (
-					<section class="posts-section">
-						<header class="section-header">
-							<h2 class="section-title">Latest</h2>
-							{hasMorePosts && (
-								<a href="/posts" class="section-link">
-									View all
-								</a>
-							)}
-						</header>
-						<div class="posts-grid">
-							{gridPostsWithTags.map(({ post, tags, bylines }) => (
-								<PostCard
-									title={post.data.title ?? "Untitled"}
-									excerpt={post.data.excerpt}
-									featuredImage={post.data.featured_image}
-									href={`/posts/${post.id}`}
-									date={post.data.publishedAt ?? undefined}
-									readingTime={getReadingTime(post.data.content)}
-									tags={tags}
-									bylines={bylines}
-									edit={post.edit}
-								/>
-							))}
-						</div>
-					</section>
-				)}
+					</article>
+				)) : <p class="m-0 px-6 py-12 font-avenir text-about-text md:px-[57px]">No published posts yet.</p>}
+				<div class="relative flex justify-center pt-8 pb-[33px] after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen xl:after:-ml-[18px] after:-translate-x-1/2 after:bg-[url('/images/about/horizontal.svg')] after:content-['']">
+					<a href="/posts" class="inline-flex min-h-11 items-center justify-center gap-2.5 border border-work-border py-2.5 pr-2.5 pl-5 font-dank-mono text-sm leading-4 font-bold text-white no-underline uppercase transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">See all <img src="/images/work/arrow-right.svg" alt="" width="20" height="20" /></a>
+				</div>
 			</div>
-		)
-	}
+			<div aria-hidden="true" class="h-2 bg-[url('/images/work/dotted.svg')] bg-position-[left_bottom] bg-repeat-x"></div>
+		</section>
+		<div aria-hidden="true" class="h-[200px] bg-footer-bg"></div>
+		<section aria-labelledby="now-title" class="overflow-x-clip bg-footer-bg text-white">
+			<div class="relative mx-auto max-w-[1459px]">
+				<header class="relative px-6 pb-10 md:min-h-[208px] md:px-[77px] md:pb-[30px] after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-[url('/images/work/dotted.svg')] after:content-['']">
+					<h2 id="now-title" class="m-0 font-dank-mono text-base leading-[38.2px] font-bold text-selective-yellow uppercase">What I’m up to</h2>
+					<div class="mt-[11px] flex max-w-[529px] flex-col gap-[27px] font-avenir text-base leading-[27px] text-about-text">
+						<p class="m-0">There's usually something taking shape behind the scenes. Sometimes it's a product I'm building, other times it's an experiment, a new skill, or an idea I want to explore.</p>
+						<p class="m-0">Here's a look at what's been keeping me curious lately.</p>
+					</div>
+				</header>
+				<div class="relative">
+				<div aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-[5%] hidden w-[90.75%] bg-[url('/images/now/grid.svg')] bg-size-[100%_100%] lg:block" data-now-grid></div>
+				<div class="relative grid items-center gap-8 py-6 md:min-h-[428px] md:grid-cols-2 md:gap-0 md:py-[18px] after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-[url('/images/work/dotted.svg')] after:content-['']">
+					<img src="/images/now/own-it-email.png" alt="Own It Email — built on Cloudflare, fast everywhere" width="1920" height="1080" loading="lazy" class="mx-auto block h-auto w-[calc(100%-48px)] md:ml-[27px] md:w-[calc(100%-35px)]" />
+					<div class="flex flex-col items-start gap-[27px] px-6 md:pr-[70px] md:pl-[59px]">
+						<h3 class="m-0 font-dank-mono text-base leading-[27px] font-bold uppercase">Own It Email</h3>
+						<p class="m-0 font-avenir text-base leading-[27px] text-about-text">Building a newsletter platform with more control and less overhead.</p>
+						<p class="m-0 font-avenir text-base leading-[27px] text-about-text">What started as a way to replace an expensive subscription has become an opportunity to explore the experience of creating, managing, and sending newsletters on my own terms.</p>
+						<a href="/work/own-it-email" class="inline-flex min-h-11 items-center justify-center gap-2.5 border border-work-border py-2.5 pr-2.5 pl-5 font-dank-mono text-sm leading-4 font-bold text-white no-underline uppercase transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Explore the project <img src="/images/work/arrow-right.svg" alt="" width="20" height="20" /></a>
+					</div>
+				</div>
+				<div class="relative mx-auto grid max-w-[1324px] sm:grid-cols-2 lg:ml-[5%] lg:grid-cols-4">
+					{currentActivities.map((activity) => (
+						<article class="flex flex-col items-start px-6 py-11 sm:px-8 lg:min-h-[326px] lg:px-[53px]">
+							<img src={`/images/now/${activity.icon}.svg`} alt="" width="32" height="32" loading="lazy" />
+							<h3 class="m-0 mt-8 font-dank-mono text-base leading-[27px] font-bold uppercase">{activity.title}</h3>
+							<p class="m-0 mt-[13px] mb-8 font-avenir text-base leading-[27px] text-about-text">{activity.description}</p>
+							<a href={activity.href} aria-label={`Details about ${activity.title.toLowerCase()}`} class="mt-auto inline-flex min-h-11 items-center justify-center gap-2.5 border border-work-border py-2.5 pr-2.5 pl-5 font-dank-mono text-sm leading-4 font-bold text-white no-underline uppercase transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Details <img src="/images/work/arrow-right.svg" alt="" width="20" height="20" /></a>
+						</article>
+					))}
+				</div>
+				</div>
+				<div aria-hidden="true" class="relative left-1/2 h-px w-screen -translate-x-1/2 bg-[url('/images/about/horizontal.svg')]"></div>
+			</div>
+			<div aria-hidden="true" class="h-2 bg-[url('/images/work/dotted.svg')] bg-position-[left_bottom] bg-repeat-x"></div>
+		</section>
+		<div aria-hidden="true" class="h-[200px] bg-footer-bg"></div>
+		<section aria-labelledby="sharing-title" class="overflow-x-clip bg-footer-bg pb-[275px] text-white">
+			<div class="mx-auto max-w-[1459px]">
+				<header class="relative h-[53px] px-6 md:px-[77px] before:absolute before:top-[45px] before:left-1/2 before:h-px before:w-screen before:-translate-x-1/2 before:bg-[url('/images/work/dotted.svg')] before:content-[''] after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-[url('/images/about/horizontal.svg')] after:content-['']">
+					<h2 id="sharing-title" class="m-0 font-dank-mono text-base leading-[38.2px] font-bold text-selective-yellow uppercase">Sharing what I know</h2>
+				</header>
+				<div class="relative before:pointer-events-none before:absolute before:inset-y-0 before:left-[33.7217%] before:hidden before:w-px before:bg-[url('/images/sharing/vertical.svg')] before:bg-size-[100%_100%] before:content-[''] lg:before:block">
+					{sharingChannels.map((channel) => (
+						<article class="relative grid lg:min-h-[360px] lg:grid-cols-[33.7217%_minmax(0,1fr)] after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-[url('/images/work/dotted.svg')] after:content-['']">
+							<div class="flex flex-col items-start px-6 py-10 md:px-[77px] lg:pt-[43px] lg:pb-[52px]">
+								<h3 class="m-0 font-dank-mono text-base leading-[38.2px] font-bold uppercase">{channel.title}</h3>
+								<p class="m-0 mt-1 font-avenir text-base leading-[27px] text-about-text">{channel.tagline}</p>
+								<p class="m-0 mt-[13px] mb-7 max-w-[336px] font-avenir text-base leading-[27px] text-about-text">{channel.description}</p>
+								<a href={channel.href} class="mt-auto inline-flex min-h-11 items-center justify-center gap-2.5 border border-work-border py-2.5 pr-2.5 pl-5 font-dank-mono text-sm leading-4 font-bold text-white no-underline uppercase transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{channel.action} <img src="/images/work/arrow-right.svg" alt="" width="20" height="20" /></a>
+							</div>
+							<div class="grid items-start gap-8 px-6 pb-10 md:px-10 lg:grid-cols-[minmax(0,530px)_minmax(0,1fr)] lg:gap-9 lg:pt-8 lg:pr-[37px] lg:pb-8 lg:pl-7">
+								<a href={channel.href} aria-label={channel.action === "Watch" ? "Watch Amy on YouTube" : "Listen to Compressed.fm"} class="block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"><img src={`/images/sharing/${channel.image}.png`} alt={channel.alt} width="530" height="298" loading="lazy" class="block aspect-video h-auto w-full object-cover" /></a>
+								<div class="font-avenir text-base leading-[27px] text-about-text lg:pt-4">
+									<p class="m-0">{channel.tagline}</p>
+									<p class="m-0 mt-[13px]">{channel.description}</p>
+								</div>
+								</div>
+						</article>
+					))}
+					<article class="relative grid lg:min-h-[360px] lg:grid-cols-[33.7217%_minmax(0,1fr)] after:pointer-events-none after:absolute after:bottom-0 after:left-1/2 after:h-px after:w-screen after:-translate-x-1/2 after:bg-[url('/images/work/dotted.svg')] after:content-['']">
+						<div class="flex flex-col items-start px-6 py-10 md:px-[77px] lg:pt-8 lg:pb-[35px]">
+							<h3 class="m-0 font-dank-mono text-base leading-[38.2px] font-bold uppercase">Newsletter</h3>
+							<p class="m-0 mt-1 max-w-[336px] font-avenir text-base leading-[27px] text-about-text">Untangling the web, and combing the depths of design and development.</p>
+							<p class="m-0 mt-[21px] mb-6 max-w-[336px] font-avenir text-base leading-[27px] text-about-text">A collection of practical insights, interesting discoveries, and lessons from the things I'm building and learning. Delivered to your inbox, without the noise.</p>
+							<a href="/newsletter" class="mt-auto inline-flex min-h-11 items-center justify-center gap-2.5 border border-work-border py-2.5 pr-2.5 pl-5 font-dank-mono text-sm leading-4 font-bold text-white no-underline uppercase transition-colors hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Subscribe <img src="/images/work/arrow-right.svg" alt="" width="20" height="20" /></a>
+						</div>
+						<ul class="m-0 flex list-none flex-col gap-[9px] px-6 pb-10 md:px-10 lg:px-[43px] lg:py-10">
+							{newsletterIssues.map((issue) => (
+								<li class="grid items-baseline gap-1 sm:grid-cols-[90px_minmax(0,1fr)] sm:gap-4">
+									<time datetime="2026-10-30" class="font-dank-mono text-sm leading-[38.2px] font-bold">10.30.2026</time>
+									<a href={`/newsletter/${issue.slug}`} class="font-avenir text-base leading-[27px] text-about-text no-underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{issue.title}</a>
+								</li>
+							))}
+						</ul>
+					</article>
+				</div>
+			</div>
+		</section>
 	</div>
 </Base>
-
-<style>
-	.home-content {
-		max-width: var(--wide-width);
-		margin: 0 auto;
-		padding: var(--spacing-16) var(--spacing-6);
-	}
-
-	/* Featured Section - Side by side */
-	.featured-section {
-		margin-bottom: var(--spacing-16);
-	}
-
-	.featured-grid {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: var(--spacing-8);
-		align-items: center;
-	}
-
-	.featured-image-link {
-		grid-column: 1 / 3;
-		display: block;
-		/* Extend to viewport edge, but cap at -6rem minimum extension */
-		margin-left: min(
-			-6rem,
-			calc(-1 * (var(--spacing-6) + (100vw - var(--wide-width)) / 2))
-		);
-	}
-
-	.featured-image {
-		overflow: hidden;
-		border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-		background: var(--color-surface);
-	}
-
-	.featured-image img {
-		width: 100%;
-		height: auto;
-		aspect-ratio: 4 / 3;
-		object-fit: cover;
-		transition: transform 0.4s ease;
-	}
-
-	.featured-image-link:hover .featured-image img,
-	.featured-grid:has(.featured-title-link:hover) .featured-image img {
-		transform: scale(1.02);
-	}
-
-	.featured-content {
-		display: flex;
-		flex-direction: column;
-		gap: var(--spacing-4);
-	}
-
-	.featured-meta {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		column-gap: var(--spacing-3);
-		row-gap: var(--spacing-1);
-		font-size: var(--font-size-sm);
-		color: var(--color-muted);
-	}
-
-	.meta-dot {
-		width: 3px;
-		height: 3px;
-		border-radius: 50%;
-		background: var(--color-muted);
-	}
-
-	/* Featured bylines */
-	.featured-bylines {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-	}
-
-	.featured-byline {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--spacing-2);
-	}
-
-	.featured-byline-avatar {
-		width: var(--avatar-size-md);
-		height: var(--avatar-size-md);
-		border-radius: 50%;
-		object-fit: cover;
-	}
-
-	.featured-byline-name {
-		font-weight: 500;
-		color: var(--color-text-secondary);
-	}
-
-	.byline-sep {
-		color: var(--color-muted);
-		margin-right: 2px;
-	}
-
-	.byline-more {
-		font-size: var(--font-size-xs);
-		color: var(--color-muted);
-		margin-left: 2px;
-	}
-
-	.featured-title-link {
-		text-decoration: none;
-		color: inherit;
-	}
-
-	.featured-title {
-		font-size: clamp(var(--font-size-2xl), 4vw, var(--font-size-4xl));
-		font-weight: var(--font-weight-display);
-		line-height: var(--leading-tight);
-		letter-spacing: var(--tracking-tight);
-		transition: color var(--transition-fast);
-	}
-
-	.featured-title-link:hover .featured-title,
-	.featured-grid:has(.featured-image-link:hover) .featured-title {
-		color: var(--color-brand);
-	}
-
-	.featured-excerpt {
-		font-size: var(--font-size-lg);
-		line-height: var(--leading-relaxed);
-		color: var(--color-text-secondary);
-	}
-
-	.featured-tags {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--spacing-2);
-		margin-top: var(--spacing-2);
-	}
-
-	.featured-tag {
-		display: inline-block;
-		padding: var(--tag-padding-y) var(--spacing-2);
-		font-size: var(--font-size-xs);
-		color: var(--color-text-secondary);
-		background: var(--color-surface);
-		border-radius: var(--radius);
-		text-decoration: none;
-		transition:
-			color var(--transition-fast),
-			background var(--transition-fast);
-	}
-
-	.featured-tag:hover {
-		color: var(--color-text);
-		background: var(--color-border);
-	}
-
-	/* Section header */
-	.section-header {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		margin-bottom: var(--spacing-8);
-		padding-bottom: var(--spacing-4);
-		border-bottom: 1px solid var(--color-border-subtle);
-	}
-
-	.section-title {
-		font-size: var(--font-size-sm);
-		font-weight: 500;
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-wider);
-		color: var(--color-muted);
-	}
-
-	.section-link {
-		font-size: var(--font-size-sm);
-		color: var(--color-brand);
-		text-decoration: none;
-		transition: color var(--transition-fast);
-	}
-
-	.section-link:hover {
-		color: var(--color-brand-hover);
-	}
-
-	/* Posts Grid */
-	.posts-section {
-	}
-
-	.posts-grid {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: var(--spacing-12) var(--spacing-8);
-	}
-
-	/* Empty State */
-	.empty-state {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--spacing-3);
-		text-align: center;
-		padding: var(--spacing-20) var(--spacing-6);
-		max-width: 400px;
-		margin: 0 auto;
-	}
-
-	.empty-state h2 {
-		font-size: var(--font-size-2xl);
-		font-weight: var(--font-weight-heading);
-	}
-
-	.empty-state p {
-		color: var(--color-muted);
-	}
-
-	.btn {
-		display: inline-block;
-		margin-top: var(--spacing-4);
-		padding: var(--spacing-3) var(--spacing-6);
-		background: var(--color-brand);
-		color: var(--color-on-brand);
-		text-decoration: none;
-		border-radius: var(--radius);
-		font-size: var(--font-size-sm);
-		font-weight: 500;
-		transition: background var(--transition-fast);
-	}
-
-	.btn:hover {
-		background: var(--color-brand-hover);
-	}
-
-	/* Responsive */
-	@media (max-width: 900px) {
-		.home-content {
-			padding: var(--spacing-6) var(--spacing-4) var(--spacing-12);
-		}
-
-		.featured-image-link {
-			margin-left: 0;
-		}
-
-		.featured-grid {
-			grid-template-columns: 1fr;
-			gap: var(--spacing-6);
-		}
-
-		.featured-image {
-			border-radius: var(--radius-lg);
-		}
-
-		.featured-image img {
-			aspect-ratio: 16 / 9;
-		}
-
-		.posts-grid {
-			grid-template-columns: repeat(2, 1fr);
-			gap: var(--spacing-8) var(--spacing-6);
-		}
-	}
-
-	@media (max-width: 600px) {
-		.featured-title {
-			font-size: var(--font-size-2xl);
-		}
-
-		.posts-grid {
-			grid-template-columns: 1fr;
-			gap: var(--spacing-8);
-		}
-	}
-</style>

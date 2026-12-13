@@ -76,6 +76,27 @@ function formatDate(date: Date | null | undefined) {
 ---
 
 <Base title={siteTitle} description={siteTagline}>
+	<section
+		aria-label="Introduction"
+		class="relative flex min-h-[calc(100svh-70.2px)] flex-col items-center bg-footer-bg px-6 pt-[clamp(72px,17svh,183px)] pb-36 text-center font-dank-mono text-sm font-normal text-white"
+	>
+		<img src="/images/logo.svg" alt="Amy" width="144" height="136" class="block shrink-0" fetchpriority="high" />
+		<h1 class="m-0 mt-[clamp(64px,10.2svh,110px)] font-dank-mono text-base leading-[38px] font-normal tracking-normal uppercase">
+			<span class="block">Making things is easier.</span>
+			<span class="block">Making the <span class="text-selective-yellow">right things</span> still takes work.</span>
+		</h1>
+		<a
+			href="#homepage-content"
+			aria-label="Explore the latest writing"
+			class="absolute bottom-[clamp(32px,6.5svh,70px)] left-1/2 flex size-11 -translate-x-1/2 items-center justify-center text-footer-muted transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+		>
+			<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+				<!-- Phosphor Icons: arrow-circle-down (regular), MIT license. -->
+				<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm37.66-85.66a8,8,0,0,1,0,11.32l-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L120,148.69V88a8,8,0,0,1,16,0v60.69l18.34-18.35A8,8,0,0,1,165.66,130.34Z" />
+			</svg>
+		</a>
+	</section>
+	<div id="homepage-content" tabindex="-1">
 	{
 		posts.length === 0 ? (
 			<section class="empty-state">
@@ -189,6 +210,7 @@ function formatDate(date: Date | null | undefined) {
 			</div>
 		)
 	}
+	</div>
 </Base>
 
 <style>

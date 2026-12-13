@@ -1,0 +1,148 @@
+---
+import { getMenuWithCacheHint } from "emdash";
+
+const { data: menu, cacheHint } = await getMenuWithCacheHint("primary");
+if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+const currentPath = Astro.url.pathname.replace(/\/$/, "") || "/";
+---
+
+<header class="relative z-20 bg-footer-bg px-6 py-[21px] text-white">
+	<primary-navigation class="block">
+		<nav aria-label="Primary" class="mx-auto max-w-[744px]">
+			<ul
+				class="m-0 flex list-none flex-wrap items-center justify-between gap-x-6 gap-y-2 p-0 font-dank-mono text-sm leading-[28.2px] font-bold uppercase"
+			>
+				{
+					menu?.items.map((item) => (
+						<li class="relative shrink-0 [@media(pointer:coarse)]:has-[button]:pr-11" data-nav-item>
+							<a
+								href={item.url}
+								target={item.target}
+								rel={item.target === "_blank" ? "noopener noreferrer" : undefined}
+								aria-current={
+									(item.url.replace(/\/$/, "") || "/") === currentPath
+										? "page"
+										: undefined
+								}
+								class="block whitespace-nowrap text-inherit underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+							>
+								{item.label}
+							</a>
+							{item.children.length > 0 && (
+								<>
+									<button
+										type="button"
+										aria-label={`Toggle ${item.label} submenu`}
+										aria-expanded="false"
+										aria-controls={`primary-submenu-${item.id}`}
+										class="absolute -top-2 -right-6 flex h-11 w-6 cursor-pointer touch-manipulation items-center justify-center text-white opacity-0 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:right-0 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:opacity-100"
+									>
+										<svg aria-hidden="true" width="10" height="6" viewBox="0 0 10 6" fill="none">
+											<path d="m1 1 4 4 4-4" stroke="currentColor" />
+										</svg>
+									</button>
+									<ul
+										id={`primary-submenu-${item.id}`}
+										data-submenu
+										hidden
+										class="absolute top-full left-0 m-0 min-w-max list-none bg-footer-bg pt-[10.9px] pr-6 pb-3 pl-px font-bold tracking-normal"
+									>
+										{item.children.map((child) => (
+											<li class="relative pl-[23px] before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-[url('/images/header/submenu-trunk.svg')] before:bg-size-[100%_100%] before:content-[''] first:before:-top-[10.9px] last:before:bottom-1/2">
+												<img src="/images/header/submenu-branch.svg" alt="" aria-hidden="true" width="15" height="1" class="pointer-events-none absolute top-1/2 left-0" />
+												<a
+													href={child.url}
+													target={child.target}
+													rel={child.target === "_blank" ? "noopener noreferrer" : undefined}
+													aria-current={(child.url.replace(/\/$/, "") || "/") === currentPath ? "page" : undefined}
+													class="flex min-h-[39.2px] touch-manipulation items-center whitespace-nowrap text-inherit underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [@media(pointer:coarse)]:min-h-11"
+												>
+													{child.label}
+													</a>
+											</li>
+										))}
+									</ul>
+								</>
+							)}
+						</li>
+					))
+				}
+			</ul>
+		</nav>
+	</primary-navigation>
+</header>
+
+<script>
+	class PrimaryNavigation extends HTMLElement {
+		private controller?: AbortController;
+
+		connectedCallback() {
+			this.controller = new AbortController();
+			const { signal } = this.controller;
+			const closeAll: Array<() => void> = [];
+
+			this.querySelectorAll<HTMLElement>("[data-nav-item]").forEach((item) => {
+				const toggle = item.querySelector<HTMLButtonElement>("button");
+				const submenu = item.querySelector<HTMLUListElement>("[data-submenu]");
+				const link = item.querySelector<HTMLAnchorElement>("a");
+				if (!toggle || !submenu || !link) return;
+
+				let closeTimer: ReturnType<typeof setTimeout> | undefined;
+				const setOpen = (open: boolean) => {
+					clearTimeout(closeTimer);
+					submenu.hidden = !open;
+					toggle.setAttribute("aria-expanded", String(open));
+					// Keep dropdowns near the right edge inside the viewport.
+					submenu.classList.remove("right-0", "left-auto");
+					submenu.classList.add("left-0");
+					if (open && submenu.getBoundingClientRect().right > window.innerWidth - 16) {
+						submenu.classList.remove("left-0");
+						submenu.classList.add("right-0", "left-auto");
+					}
+				};
+				closeAll.push(() => setOpen(false));
+
+				item.addEventListener("pointerenter", (event) => {
+					if (event.pointerType === "mouse") setOpen(true);
+				}, { signal });
+				item.addEventListener("pointerleave", () => {
+					closeTimer = setTimeout(() => {
+						if (!item.contains(document.activeElement) || !document.activeElement?.matches(":focus-visible")) setOpen(false);
+					}, 150);
+				}, { signal });
+				item.addEventListener("focusin", (event) => {
+					if (event.target === link && link.matches(":focus-visible")) setOpen(true);
+				}, { signal });
+				item.addEventListener("focusout", () => {
+					queueMicrotask(() => {
+						if (!item.contains(document.activeElement)) setOpen(false);
+					});
+				}, { signal });
+				toggle.addEventListener("click", () => setOpen(submenu.hasAttribute("hidden")), { signal });
+				item.addEventListener("keydown", (event) => {
+					if (event.key === "Escape" && !submenu.hidden) {
+						event.preventDefault();
+						toggle.focus();
+						setOpen(false);
+					} else if (event.key === "ArrowDown" && (event.target === link || event.target === toggle)) {
+						event.preventDefault();
+						setOpen(true);
+						submenu.querySelector<HTMLAnchorElement>("a")?.focus();
+					}
+				}, { signal });
+				signal.addEventListener("abort", () => clearTimeout(closeTimer), { once: true });
+			});
+
+			document.addEventListener("pointerdown", (event) => {
+				if (event.target instanceof Node && !this.contains(event.target)) closeAll.forEach((close) => close());
+			}, { signal });
+		}
+
+		disconnectedCallback() {
+			this.controller?.abort();
+		}
+	}
+
+	if (!customElements.get("primary-navigation")) customElements.define("primary-navigation", PrimaryNavigation);
+</script>

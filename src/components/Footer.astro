@@ -1,0 +1,60 @@
+---
+import { LEGAL_LINKS, SOCIAL_LINKS } from "../constants";
+
+const year = new Date().getFullYear();
+---
+
+<footer
+	class="relative border-t border-footer-muted bg-footer-bg px-6 pt-12 pb-8 text-center font-dank-mono text-sm leading-[1.7] font-normal tracking-[0.04em] text-white sm:pt-[77px] sm:pb-[52px] sm:leading-[48px]"
+>
+	<nav class="mb-8 sm:mb-[38px]" aria-label="Social media">
+		<ul class="m-0 flex list-none items-center justify-center gap-6 p-0">
+			{
+				SOCIAL_LINKS.map(({ label, href, icon }) => (
+					<li>
+						<a
+							href={href}
+							aria-label={label}
+							rel="me"
+							class="relative block leading-none transition-opacity duration-120 ease-[ease] before:absolute before:-inset-1.5 before:content-[''] hover:opacity-65 focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-white"
+						>
+							<img src={icon} alt="" width="32" height="32" loading="lazy" />
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</nav>
+	<nav aria-label="Legal">
+		<ul
+			class="m-0 flex list-none flex-col flex-wrap items-center justify-center gap-x-[1ch] gap-y-3 p-0 sm:flex-row sm:gap-y-0"
+		>
+			{
+				LEGAL_LINKS.map(({ label, href }, index) => (
+					<li>
+						{index > 0 && (
+							<span class="me-[1ch] hidden text-footer-muted sm:inline" aria-hidden="true">_</span>
+						)}
+						<a
+							href={href}
+							class="text-inherit underline-offset-4 hover:text-inherit hover:underline focus-visible:outline-2 focus-visible:outline-offset-6 focus-visible:outline-white"
+						>
+							{label}
+						</a>
+					</li>
+				))
+			}
+		</ul>
+	</nav>
+	<p class="mx-auto mt-6 mb-0 max-w-[38ch] sm:m-0 sm:max-w-none">
+		Copyright ©{year}. Ah Ha Creative, LLC. All Rights Reserved.
+	</p>
+	<img
+		src="/images/logo.svg"
+		alt="Amy"
+		width="144"
+		height="136"
+		loading="lazy"
+		class="mx-auto mt-16 block sm:mt-[110px]"
+	/>
+</footer>

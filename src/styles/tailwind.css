@@ -1,14 +1,42 @@
 @import "tailwindcss";
 
 @theme {
-  --color-selective-yellow: #ffb700;
+	--color-selective-yellow: #ffb700;
+	--color-footer-bg: #101010;
+	--color-footer-muted: #383838;
+	--font-dank-mono: "Dank Mono", ui-monospace, monospace;
+	--font-avenir: "Avenir Next", var(--font-body), sans-serif;
+	--color-about-text: #cecece;
+	--color-work-border: #454545;
+	--color-writing-muted: #bababa;
 }
 
-@utilities {
+@theme inline {
+	--font-sans: var(--font-body);
 }
 
-@base {
-}
+@layer base {
+	@font-face {
+		font-family: "Dank Mono";
+		src: url("/fonts/dank/DankMono-Regular.woff2") format("woff2");
+		font-style: normal;
+		font-weight: 400;
+		font-display: swap;
+	}
 
-@components {
+	@font-face {
+		font-family: "Dank Mono";
+		src: url("/fonts/dank/DankMono-Italic.woff2") format("woff2");
+		font-style: italic;
+		font-weight: 400;
+		font-display: swap;
+	}
+
+	@font-face {
+		font-family: "Dank Mono";
+		src: url("/fonts/dank/DankMono-Bold.woff2") format("woff2");
+		font-style: normal;
+		font-weight: 700;
+		font-display: swap;
+	}
 }
